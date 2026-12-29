@@ -3,6 +3,7 @@
 import * as T from "three";
 import { mergeGeometries } from "/vendor/BufferGeometryUtils.js";
 import { statusCard } from "/status.js";
+import { zoomer } from "/zoom.js";
 const $ = id => document.getElementById(id), note = t => { $("note").hidden = !t; $("note").textContent = t || "" };
 addEventListener("error", e => note("ห้องเปิดไม่สำเร็จ: " + e.message)); addEventListener("unhandledrejection", e => note("ห้องเปิดไม่สำเร็จ: " + e.reason));
 const ask = new URLSearchParams(location.search), still = ask.has("still"), drift = ask.has("move") && !still; // ?still: nothing moves. ?move: the camera sways very slowly
@@ -222,20 +223,20 @@ const quad = new T.Scene(); quad.add(new T.Mesh(new T.PlaneGeometry(2, 2), lens)
 const eye = new T.Vector3(), LOOK = new T.Vector3(0, .5, 0); let far = 50, tall = false;
 function aim(turn = 0) { const a = PI / 4 + turn, p = tall ? .84 : .62; eye.set(Math.sin(a) * Math.cos(p), Math.sin(p), Math.cos(a) * Math.cos(p)).multiplyScalar(far).add(LOOK); cam.position.copy(eye); cam.lookAt(LOOK); cam.updateMatrixWorld() }
 function fit() { // steps back until the whole model is in the picture, then centres it
-  const w = innerWidth, h = innerHeight; R.setSize(w, h); shot.setSize(w, h); half.setSize(w, h); tall = h > w; cam.aspect = w / h; cam.updateProjectionMatrix(); LOOK.set(0, .5, 0); const pts = [-1, 1].flatMap(x => [-1, 1].flatMap(z => [[x * (X + .3), -.5, z * (Z + .3)], [x * (X + .3), x > 0 && z > 0 ? 1 : H, z * (Z + .3)]])).map(p => new T.Vector3(...p)), box = () => { const q = pts.map(p => V.copy(p).project(cam).toArray()); return [0, 1].map(a => [Math.min(...q.map(v => v[a])), Math.max(...q.map(v => v[a]))]) };
+  cam.clearViewOffset(); const w = innerWidth, h = innerHeight; R.setSize(w, h); shot.setSize(w, h); half.setSize(w, h); tall = h > w; cam.aspect = w / h; cam.updateProjectionMatrix(); LOOK.set(0, .5, 0); const pts = [-1, 1].flatMap(x => [-1, 1].flatMap(z => [[x * (X + .3), -.5, z * (Z + .3)], [x * (X + .3), x > 0 && z > 0 ? 1 : H, z * (Z + .3)]])).map(p => new T.Vector3(...p)), box = () => { const q = pts.map(p => V.copy(p).project(cam).toArray()); return [0, 1].map(a => [Math.min(...q.map(v => v[a])), Math.max(...q.map(v => v[a]))]) };
   for (far = 16; far < 120; far += .5) { LOOK.y = .5; aim(); const [, [lo, hi]] = box(); LOOK.y += (lo + hi) / 2 * far * Math.tan(cam.fov * PI / 360) / Math.cos(tall ? .84 : .62); aim(); const b = box(); if (b.every(([lo, hi]) => lo > -.97 && hi < .97)) break } }
 fit(); addEventListener("resize", fit);
 
 // ---- frames: 30 a second at most
 let last = 0, t = 0;
 function frame(now) {
-  requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000); if (dt < 1 / 32) return; last = now; t += dt; const s = still ? 1 : Math.min(1, dt * 2);
+  requestAnimationFrame(frame); const dt = Math.min(.1, (now - last) / 1000); if (dt < 1 / 32) return; last = now; t += dt; const s = still ? 1 : Math.min(1, dt * 2); view.tick(dt);
   if (!still || t < 2) live(still ? .05 : dt, t);
   for (const o of desks) { const on = bots.some(b => b.job && b.desk === o.place && (b.at === o.place || b.at === COFFEE)); o.k += ((on ? 1 : 0) - o.k) * s; o.scr.forEach((m, i) => { m.color.setScalar(.06 + 1.5 * o.k); if (on && !still) { o.roll = (o.roll || 0) + dt * (i ? .02 : .035); m.map.offset.y = (i * .37 + o.x - Math.floor(o.roll * 32) / 32) % 1 } }); o.glow.material.opacity = .34 * o.k }
   const boss = bots.find(b => b.boss); bossGlow.material.opacity = boss?.job && boss.at === BOSS ? .4 : 0; play.intensity = PIX[0].on ? 6 : 1;
   cool.forEach((l, i) => { l.intensity = 2.4 * (desks[i * 4].k + desks[i * 4 + 1].k + desks[i * 4 + 2].k + desks[i * 4 + 3].k) });
   air.k += ((air.on ? 1 : 0) - air.k) * s; lamp.material.color.setRGB(.05 + 2.2 * air.k, .012 + .06 * air.k, .014 + .04 * air.k); lampGlow.material.opacity = .75 * air.k; red.intensity = 5 * air.k; // fades, never blinks
-  const unit = 2 * far * Math.tan(cam.fov * PI / 360) / innerHeight * Math.min(innerWidth, innerHeight) / 1080; // one picture dot at 1080p, in metres
+  const unit = 2 * far * Math.tan(cam.fov * PI / 360) / innerHeight * Math.min(innerWidth, innerHeight) / 1080 / view.scale; // one picture dot at 1080p, in metres: names and board keep their size when zoomed
   for (const b of bots) { const p = b.g.position, top = (b.body.position.y + 1.16) * b.size; b.tag.visible = b.g.visible && p.x > -X + .2; b.tag.position.set(p.x, top, p.z); b.tag.scale.set(420 * .47 * unit, 150 * .47 * unit, 1);
     if (b.boss) { const y = b.body.position.y * b.size + .55, a = still ? 0 : t; b.aura.forEach((g, i) => { g.position.set(p.x, y, p.z); g.scale.setScalar((i ? 1.5 : 3.1) * (1 + .05 * Math.sin(a * 1.3 + i))) }); b.shine.position.set(p.x, y + .9, p.z); b.ring.position.set(p.x, .035, p.z); b.spark.forEach((g, i) => { const k = (a * .28 + i / 9) % 1, r = .5 + .12 * (i % 3); g.position.set(p.x + Math.cos(i * 2.4 + a * .25) * r, .1 + k * 2, p.z + Math.sin(i * 2.4 + a * .25) * r); g.material.opacity = .9 * Math.sin(k * PI) }) } }
   for (const v of voices) if (v.visible) { const b = v.who, p = b.g.position; v.position.set(p.x, (b.body.position.y + 1.16) * b.size + (b.tag.lines > 1 ? 66 : 40) * unit, p.z); v.scale.set(300 * .5 * unit, 170 * .5 * unit, 1) }
@@ -245,12 +246,13 @@ function frame(now) {
     sign.position.set(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2, V.copy(LOOK).project(cam).z).unproject(cam) }
   for (const v of voices) if (v.visible) v.center.y = -(v.who.tag.lift || 0) / (170 * .5 * Math.min(innerWidth, innerHeight) / 1080); // a bubble rises with its robot's label
   R.setRenderTarget(shot); R.render(S, cam); const u = lens.uniforms; u.map.value = shot.texture; u.dir.value.set(1.1 / R.domElement.height * R.domElement.height / R.domElement.width, 0); u.end.value = 0; R.setRenderTarget(half); R.render(quad, flat); u.map.value = half.texture; u.dir.value.set(0, 1.1 / R.domElement.height); u.end.value = 1; R.setRenderTarget(null); R.render(quad, flat); R.autoClear = false; R.render(over, cam); R.autoClear = true;
-  tick();
+  tick(); view.cursor();
 }
 // point at a robot to frame it, click it for its card; nothing is written in the room itself
 const PLAY = { arcade: "เล่นตู้เกม", pool: "เล่นพูล", pad: "เล่นวิดีโอเกม" };
 const activity = b => b.job ? (b.job.doing && b.job.doing !== "กำลังทำงาน" ? "กำลังทำงาน: " + b.job.doing : "กำลังทำงาน") : b.goal === OUT ? "กลับบ้านแล้ว" : b.boss ? "อยู่ที่ห้องทำงาน" : PLAY[b.goal.play] || "พักอยู่";
+const view = zoomer({ cam, canvas: R.domElement, still });
 const tick = statusCard({ bots, cam, canvas: R.domElement, short, main, doing: activity, officeToday: () => office });
 await document.fonts.load("60px Itim", "กA"); const es = new EventSource("/events"); es.onmessage = e => { note(""); update(JSON.parse(e.data)) }; es.onerror = () => note("ขาดการติดต่อกับเซิร์ฟเวอร์ รอเชื่อมใหม่...");
-if (ask.has("test")) window.office = { air, bots, cam, voices, sign, hurry: () => { errand = stroll = round = 0 }, info: () => R.info.render, crew: () => bots.map(b => b.name + ":" + (b.path.length ? "walk>" : "") + (b.goal === OUT ? "out" : b.goal === BOSS ? "own room" : b.goal === COFFEE ? "coffee" : b.goal.desk ? "desk" : b.goal.play || (b.boss ? "visit" : "rest"))).join(", ") + (order?.talk ? " [talking]" : "") }; // for checking only
+if (ask.has("test")) window.office = { air, bots, cam, voices, sign, view, hurry: () => { errand = stroll = round = 0 }, info: () => R.info.render, crew: () => bots.map(b => b.name + ":" + (b.path.length ? "walk>" : "") + (b.goal === OUT ? "out" : b.goal === BOSS ? "own room" : b.goal === COFFEE ? "coffee" : b.goal.desk ? "desk" : b.goal.play || (b.boss ? "visit" : "rest"))).join(", ") + (order?.talk ? " [talking]" : "") }; // for checking only
 requestAnimationFrame(frame);

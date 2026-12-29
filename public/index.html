@@ -34,12 +34,20 @@
   #card td { color: #8df3ff }
   tr.total th, tr.total td { border-top: 1px solid #c9a24a55; color: #ffd45c }
   tr.apart th, tr.apart td { color: #8b95ad }
+  #zoom { position: fixed; left: 1em; bottom: 1em; display: flex; flex-direction: column; gap: .4em }
+  #zoom button { font: inherit; font-size: 22px; line-height: 1; width: 2em; height: 2em; color: #eef3ff; background: rgba(38,43,54,.8); border: 1px solid #c9a24a66; border-radius: .5em; cursor: pointer }
+  canvas { touch-action: none }
   [hidden] { display: none !important }
   #live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 </style>
 <p id="live" aria-live="polite"></p>
 <div class="frame" id="hover" hidden></div>
 <div class="frame" id="sel" hidden></div>
+<div id="zoom">
+  <button data-by="1.4" aria-label="ซูมเข้า" title="ซูมเข้า">+</button>
+  <button data-by="0.7143" aria-label="ซูมออก" title="ซูมออก">−</button>
+  <button data-by="0" aria-label="เห็นทั้งห้อง" title="เห็นทั้งห้อง">⤢</button>
+</div>
 <aside id="card" hidden aria-label="สถานะของหุ่น">
   <header>STATUS <button id="close" aria-label="ปิด">✕</button></header>
   <div id="face"></div>
