@@ -1,6 +1,6 @@
 // Agent office. Start: node office/server.js   then open http://127.0.0.1:8877
 // Reads the names and last-modified times of transcripts and of the top level of working episode folders. tokens.js also opens the transcripts, and keeps
-// only token counts, message ids and days. File paths and session ids (from the file names) are held in memory to do the counting, and are never logged or sent.
+// only token counts, message ids, days and each session's model family and version. File paths and session ids (from the file names) are held in memory to do the counting, and are never logged or sent.
 // No chat text or tool data is kept, logged or sent. Local only, no commands accepted.
 const crypto = require("crypto"), http = require("http"), fs = require("fs"), fsp = fs.promises, os = require("os"), path = require("path");
 const { meter, dayOf } = require("./tokens.js");
@@ -50,14 +50,15 @@ function deskStates(cfg, times, watched, now) {
   return [...desks, ...guests];
 }
 
-// Adds token numbers: desk.tok for each robot, and the board (everybody's total today, and who used most). totals = meter.totals(today)
+// Adds token numbers: desk.tok for each robot (and desk.rank, the model its newest session last answered with), and the board (everybody's total today, and who used most). totals = meter.totals(today)
 function usage(cfg, desks, totals) {
   const owner = new Map(cfg.desks.flatMap(d => d.sessions.map(s => [s, d]))), rows = new Map(), none = () => ({ today: [0, 0, 0, 0], all: [0, 0, 0, 0] });
   for (const [s, t] of totals) {
     const d = owner.get(s), id = d ? d.id : guestId(s), row = rows.get(id) || { id, sign: d?.sign || "แขก", name: d?.name, tok: none() }; rows.set(id, row);
+    if (t.model && !(row.model?.at >= t.model.at)) row.model = t.model;
     for (const k of ["today", "all"]) t[k].forEach((n, i) => { row.tok[k][i] += n });
   }
-  for (const d of desks) d.tok = rows.get(d.id)?.tok || none();
+  for (const d of desks) { const r = rows.get(d.id); d.tok = r?.tok || none(); if (r?.model) d.rank = { tier: r.model.tier, ver: r.model.ver }; }
   const all = [...rows.values()];
   return { today: all.reduce((sum, r) => sum.map((n, i) => n + r.tok.today[i]), [0, 0, 0, 0]),
     top: all.map(({ id, sign, name, tok: { today: v } }) => ({ id, sign, name, n: v[0] + v[1] + v[2] })).filter(r => r.n).sort((a, b) => b.n - a.n).slice(0, 5) }; // cache reads are left out: they would swamp the rest

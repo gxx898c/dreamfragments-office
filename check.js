@@ -45,9 +45,19 @@ const assert = require("assert"), fs = require("fs"), os = require("os"), path =
   const cf = { desks: [{ id: "a", name: "ก", sign: "A", sessions: ["s1", "s2"] }] }, robots = [{ id: "a" }, { id: "quiet" }], board = S.usage(cf, robots, new Map([...t, ["s3-private-id", { today: [5000, 0, 0, 0], all: [5000, 0, 0, 0] }]]));
   assert.deepEqual(robots[0].tok.all, [1614, 80, 3, 5]); assert.deepEqual(robots[1].tok.today, [0, 0, 0, 0]);
   assert.deepEqual(board.today, [6614, 73, 3, 5]); assert.deepEqual(board.top.map(r => [r.sign, r.n]), [["แขก", 5000], ["A", 1690]]); assert.doesNotMatch(JSON.stringify(board), /private|SECRET|msg-/);
+  // the model in use: the newest answer in the session's own transcript; subagents and odd values do not count
+  const said = (id, model, when) => line(id, [1, 0, 0, 0], when).replace("SECRET-model", model);
+  put("m1.jsonl", said("msg-20", "claude-opus-5-5", at(0, 0, 1)) + said("msg-21", "claude-sonnet-5-6", at(0, 0, 2)) + said("msg-22", "<synthetic>", at(0, 0, 3)) + said("msg-23", "claude-SECRET-1", at(0, 0, 3)));
+  put("m1/subagents/agent-1.jsonl", said("msg-24", "claude-haiku-4-5-20251001", at(0, 0, 9)));
+  put("m2.jsonl", said("msg-25", "claude-fable-5-2", at(0, 0, 5)));
+  put("m3.jsonl", said("msg-26", "claude-haiku-4-5-20251001", at(0, 0, 1)));
+  t = await sum();
+  assert.deepEqual(["m1", "m2", "m3"].map(s => t.get(s).model.tier + " " + t.get(s).model.ver), ["sonnet 5.6", "fable 5.2", "haiku 4.5"]); assert.equal(t.get("s1").model, undefined);
+  const two = [{ id: "a" }, { id: "quiet" }]; S.usage({ desks: [{ id: "a", sign: "A", sessions: ["m2", "m1"] }] }, two, t);
+  assert.deepEqual(two[0].rank, { tier: "fable", ver: "5.2" }); assert.equal(two[1].rank, undefined); // a desk shows its newest session
   fs.rmSync(td, { recursive: true });
   // server: raw requests, because fetch() would tidy ".." away before sending
-  fs.appendFileSync(path.join(dir, "aaa.jsonl"), "\n" + line("msg-secret-id", [40, 2, 0, 9], new Date().toISOString()));
+  fs.appendFileSync(path.join(dir, "aaa.jsonl"), "\n" + said("msg-secret-id", "claude-opus-5-6", new Date().toISOString()).replace('"input_tokens":1,"output_tokens":0,"cache_creation_input_tokens":0,"cache_read_input_tokens":0', '"input_tokens":40,"output_tokens":2,"cache_creation_input_tokens":0,"cache_read_input_tokens":9'));
   const srv = await S.start({ port: 0, transcripts: dir, pollMs: 300 }), port = srv.address().port;
   const get = (p, o = {}) => new Promise((ok, no) => { const q = http.request({ host: "127.0.0.1", port, path: p, ...o }, r => { let b = ""; r.on("data", c => { b += c; if (p === "/events") { r.destroy(); ok([r.statusCode, b]) } }).on("end", () => ok([r.statusCode, b])).on("error", () => {}) }); q.on("error", no).end() });
   for (const p of ["/../server.js", "/../desks.json", "/%2e%2e/desks.json", "/%2e%2e%2fdesks.json", "/..%5cdesks.json", "/a/../../desks.json", "/art/../../desks.json", "/C:/Windows/win.ini", "//etc/passwd", "/desks.json", "/server.js", "/%00", "/%zz", "/__proto__"]) assert.equal((await get(p))[0], 404, p);
@@ -57,7 +67,7 @@ const assert = require("assert"), fs = require("fs"), os = require("os"), path =
   assert.equal(srv.address().address, "127.0.0.1");
   // what the browser gets: no session ids, no paths, no contents
   await new Promise(r => setTimeout(r, 2500));
-  const [, ev] = await get("/events"); assert.match(ev, /"guest-[0-9a-f]{8}"/); assert.match(ev, /"doing":"กำลังทำงาน"/); assert.doesNotMatch(ev, /51bff821|SECRET|msg-|example\.com|"model"|[A-Z]:\\|\.jsonl|show-manee|"folder"/); assert.match(ev, /"tokens":\{"today":\[40,2,0,9\]/);
+  const [, ev] = await get("/events"); assert.match(ev, /"guest-[0-9a-f]{8}"/); assert.match(ev, /"doing":"กำลังทำงาน"/); assert.doesNotMatch(ev, /51bff821|SECRET|msg-|example\.com|"model"|[A-Z]:\\|\.jsonl|show-manee|"folder"/); assert.match(ev, /"tokens":\{"today":\[40,2,0,9\]/); assert.match(ev, /"rank":\{"tier":"opus","ver":"5\.6"\}/); assert.doesNotMatch(ev, /claude-/);
   srv.close(); srv.closeAllConnections(); fs.rmSync(dir, { recursive: true });
   console.log("ok: rule, mapping, guest, render sign, studio sign, board, path traversal, privacy, tokens"); process.exit(0);
 })().catch(e => { console.error(e); process.exit(1) });

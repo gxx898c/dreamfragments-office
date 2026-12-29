@@ -4,6 +4,7 @@ import * as T from "three";
 import { mergeGeometries } from "/vendor/BufferGeometryUtils.js";
 import { statusCard } from "/status.js";
 import { zoomer } from "/zoom.js";
+import { badge } from "/badge.js";
 const $ = id => document.getElementById(id), note = t => { $("note").hidden = !t; $("note").textContent = t || "" };
 addEventListener("error", e => note("ห้องเปิดไม่สำเร็จ: " + e.message)); addEventListener("unhandledrejection", e => note("ห้องเปิดไม่สำเร็จ: " + e.reason));
 const ask = new URLSearchParams(location.search), still = ask.has("still"), drift = ask.has("move") && !still; // ?still: nothing moves. ?move: the camera sways very slowly
@@ -109,15 +110,18 @@ const over = new T.Scene(), flag = (w, h) => { const c = canvas(w, h, () => {}),
 // token numbers: the big three added up (cache reads are shown apart, they would swamp the rest)
 const short = n => n < 1000 ? "" + n : n < 999500 ? +(n / 1000).toFixed(n < 99950 ? 1 : 0) + "K" : +(n / 1e6).toFixed(n < 99.95e6 ? 1 : 0) + "M", main = v => v[0] + v[1] + v[2];
 function write(g, text, x, y, size, color) { g.font = size + "px Itim"; g.textBaseline = "middle"; g.lineJoin = "round"; g.lineWidth = size / 4; g.strokeStyle = "rgba(18,20,28,.85)"; g.strokeText(text, x, y); g.fillStyle = color; g.fillText(text, x, y) }
-function label(o, name, color, n) { // the name over a robot's head, with today's tokens under it once there are any
-  if (o.said === name + n) return; o.said = name + n; const g = o.g; g.clearRect(0, 0, 420, 150); g.textAlign = "center"; o.lines = n ? 2 : 1;
-  write(g, name, 210, n ? 44 : 104, 60, color); o.text = g.measureText(name).width; if (n) { write(g, short(n), 210, 112, 48, "#dfe6f5"); o.text = Math.max(o.text, g.measureText(short(n)).width) } o.t.needsUpdate = true;
+function label(o, name, color, n, rank) { // the name over a robot's head; under it the model's tag and today's tokens, once there are any
+  const said = `${name}|${n}|${rank?.tier}`; if (o.said === said) return; o.said = said; const g = o.g, two = !!(n || rank); g.clearRect(0, 0, 420, 150); g.textAlign = "center"; o.lines = two ? 2 : 1;
+  write(g, name, 210, two ? 44 : 104, 60, color); o.text = g.measureText(name).width; o.t.needsUpdate = true; if (!two) return;
+  const tag = rank && badge(rank.tier), tw = tag ? tag.width * 4 : 0; g.font = "48px Itim"; const nw = n ? g.measureText(short(n)).width : 0, wide = tw + (tag && n ? 12 : 0) + nw, left = 210 - wide / 2;
+  if (tag) { g.imageSmoothingEnabled = false; g.drawImage(tag, Math.round(left), 82, tw, tag.height * 4) }
+  if (n) write(g, short(n), left + wide - nw / 2, 112, 48, "#dfe6f5"); o.text = Math.max(o.text, wide);
 }
 // labels never sit on each other: the lowest one on screen keeps its place, the ones behind it are lifted
 function spread(dt) {
   const k = Math.min(innerWidth, innerHeight) / 1080, taken = [], list = bots.filter(b => b.tag.visible).map(b => { V.copy(b.tag.position).project(cam); return { o: b.tag, x: (V.x + 1) / 2 * innerWidth, y: (1 - V.y) / 2 * innerHeight } }).sort((a, b) => b.y - a.y);
   for (const { o, x, y } of list) {
-    const half = (o.text * .235 + 4) * k, low = 7 * k, high = (o.lines > 1 ? 64 : 36) * k; let up = 0, hit;
+    const half = (o.text * .235 + 4) * k, low = (o.lines > 1 ? 3 : 7) * k, high = (o.lines > 1 ? 68 : 36) * k; let up = 0, hit; // the model tag reaches lower than plain numbers
     while ((hit = taken.find(t => x - half < t.right && x + half > t.left && y - up - high < t.bottom && y - up - low > t.top))) up = y - low - hit.top + 1;
     taken.push(o.box = { left: x - half, right: x + half, top: y - up - high, bottom: y - up - low }); // status.js: a click on the label counts too
     o.lift = (o.lift || 0) + (up - (o.lift || 0)) * (still ? 1 : Math.min(1, dt * 8)); o.center.y = -o.lift / (150 * .47 * k);
@@ -132,8 +136,9 @@ function board(tk) {
   (tk?.top || []).forEach((r, i) => { const name = r.name || bots.find(b => b.d.id === r.id)?.name, y = 232 + i * 48; g.textAlign = "left"; write(g, name ? `${name}  ${r.sign}` : r.sign, 40, y, 38, "#dfe6f5"); g.textAlign = "right"; write(g, short(r.n), 600, y, 38, "#8df3ff") });
   g.textAlign = "center"; write(g, "เข้า + ออก + เขียนแคช (ไม่รวมอ่านแคช)", 320, 486, 28, "#8b95ad"); sign.t.needsUpdate = true;
 }
-const speech = () => { const o = flag(300, 170); o.say = text => { const g = o.g; g.clearRect(0, 0, 300, 170); g.fillStyle = "#fffaf0"; g.beginPath(); g.roundRect(10, 8, 280, 116, 34); g.moveTo(128, 120); g.lineTo(150, 162); g.lineTo(176, 120); g.fill(); g.fillStyle = "#2a2f3c"; g.font = "bold 66px Consolas, monospace"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(text, 150, 70); o.t.needsUpdate = true }; return o }, voices = [speech(), speech()];
-const babble = () => { const l = [..."!@#%&*?$+=<>"]; return Array.from({ length: 4 }, () => l.splice(Math.random() * l.length | 0, 1)[0]).join("") };
+const speech = () => { const o = flag(300, 170); o.say = text => { const g = o.g; g.clearRect(0, 0, 300, 170); g.fillStyle = "#fffaf0"; g.beginPath(); g.roundRect(10, 8, 280, 116, 34); g.moveTo(128, 120); g.lineTo(150, 162); g.lineTo(176, 120); g.fill(); g.fillStyle = "#2a2f3c"; g.font = 'bold 82px "Segoe UI Historic", "Noto Sans Runic", sans-serif'; g.letterSpacing = "10px"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(text, 150, 70); o.t.needsUpdate = true }; return o }, voices = [speech(), speech()];
+const RUNES = Array.from({ length: 0x16EB - 0x16A0 }, (_, i) => String.fromCodePoint(0x16A0 + i)); // the agents talk in runes (letters of the Unicode Runic block)
+const babble = () => { const l = [...RUNES]; return Array.from({ length: 4 }, () => l.splice(Math.random() * l.length | 0, 1)[0]).join("") };
 const DARK = new T.MeshStandardMaterial({ color: "#1c212c", roughness: .35 }), GREY = new T.MeshStandardMaterial({ color: "#5b6477", roughness: .7 });
 function robot(d, i, boss) { // looks towards +z; the group's origin is between the feet
   const g = new T.Group(), paint = new T.MeshStandardMaterial(boss ? { color: "#ffc22e", roughness: .32, metalness: .25, emissive: "#8a4a00", emissiveIntensity: .35 } : { color: COLORS[i % 5], roughness: .68 }), eyes = new T.MeshBasicMaterial({ color: "#8df3ff" }), body = joint(0, .24, 0, g), b = { i, d, boss, g, eyes, body, seed: i * 5.7, job: null, desk: null, at: OUT, goal: OUT, path: [], wait: 0, size: boss ? 1.32 : 1.16 };
@@ -158,7 +163,7 @@ function update({ desks: list, tokens }) {
     if (b.job && !b.desk) { b.desk = b.goal = free(desks.map(o => o.place))[0] || rest(); b.wait = 0; if (started && !had) orders.push(b) } // ponytail: twelve desks; a thirteenth busy agent stands in the break area
     else if (!b.job && b.desk) { b.desk = null; b.goal = d.here ? rest() : OUT; b.wait = 0 }
     else if (!b.job && !d.here) b.goal = OUT; else if (!b.job && b.goal === OUT) b.goal = rest() });
-  for (const b of bots) label(b.tag, b.name, b.color, b.d.tok ? main(b.d.tok.today) : 0); board(tokens); office = tokens ? main(tokens.today) : 0;
+  for (const b of bots) label(b.tag, b.name, b.color, b.d.tok ? main(b.d.tok.today) : 0, b.d.rank); board(tokens); office = tokens ? main(tokens.today) : 0;
   for (const b of bots) { if (!seen.has(b.d.id)) { b.job = b.desk = null; b.goal = OUT } if ((!started || still) && b.at !== b.goal || !started) settle(b) } started = true;
   const busy = list.filter(d => d.working); $("live").textContent = busy.length ? "กำลังทำงาน: " + busy.map(d => `${d.sign} ${d.label} (${d.doing})`).join(", ") : "ทุกตัวพักอยู่";
 }

@@ -1,5 +1,6 @@
 // Pointing at a robot frames it; clicking opens its status card at the side, like a game's character sheet.
 import * as T from "three";
+import { badge } from "/badge.js";
 
 export function statusCard({ bots, cam, canvas, short, main, doing, officeToday }) {
   const $ = id => document.getElementById(id), ray = new T.Raycaster(), mouse = new T.Vector2(), box = new T.Box3(), v = new T.Vector3();
@@ -33,9 +34,10 @@ export function statusCard({ bots, cam, canvas, short, main, doing, officeToday 
   }
 
   function write() {
-    const b = picked, k = b.d.tok, now = doing(b), office = officeToday(), said = [b.name, b.d.sign, now, JSON.stringify(k), office].join("|");
+    const b = picked, k = b.d.tok, now = doing(b), office = officeToday(), said = [b.name, b.d.sign, now, JSON.stringify(k), JSON.stringify(b.d.rank), office].join("|");
     if (said === shown) return; shown = said;
     $("who").textContent = b.name; $("who").style.color = b.color; $("role").textContent = `${b.d.sign} · ${b.d.label}`;
+    const r = b.d.rank, tag = r && badge(r.tier, r.ver); if (tag) tag.setAttribute("aria-label", `รุ่น ${r.tier} ${r.ver}`); $("rank").replaceChildren(...tag ? [tag] : []);
     $("state").textContent = now; $("state").className = b.job ? "busy" : "";
     $("tok").hidden = !k; if (!k) return;
     const share = office ? main(k.today) / office : 0, row = (name, f, cls = "") => `<tr class="${cls}"><th>${name}</th><td>${short(f(k.today))}</td><td>${short(f(k.all))}</td></tr>`;
