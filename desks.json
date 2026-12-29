@@ -1,0 +1,21 @@
+{
+  "workingSeconds": 180,
+  "leaveSeconds": 300,
+  "desks": [
+    {"id":"editor","name":"โกลดี้","sign":"บก.","label":"โต๊ะบรรณาธิการ","sessions":["51bff821-ac48-44dc-b1b5-142f74674461"]},
+    {"id":"manee-ep01","name":"โมจิ","folder":"show-manee/ep01-ghost-cinema-blender","sign":"มานี่ EP01","label":"ผีจ้างหนัง","sessions":["9f05516a-2f26-4a0f-bad0-d0cff721c247","8c2d684a-66c1-433c-baa0-f9be77e86567"]},
+    {"id":"manee-ep02","name":"ปุยฝ้าย","folder":"show-manee/ep02-lablae","sign":"มานี่ EP02","label":"เมืองลับแล","sessions":["67c3f7ca-22e1-46b7-b308-fc3dd2c76e84"]},
+    {"id":"manee-ep03","name":"บัตเตอร์","folder":"show-manee/ep03-pu-pa-lan","sign":"มานี่ EP03","label":"ปู่ปะหลาน","sessions":["67026147-c4d4-4084-a1e0-a52281fb64d6"]},
+    {"id":"manee-ep04","name":"จีจี้","folder":"show-manee/ep04-phaya-thaen","sign":"มานี่ EP04","label":"พญาแถน","sessions":["0d91a297-249b-4f20-9d94-1c607c544b0c"],"watch":["show-manee/ep04-phaya-thaen/final","show-manee/ep04-phaya-thaen/cut"]},
+    {"id":"manee-ep05","name":"ทอฟฟี่","folder":"show-manee/ep05-kamphra-phi-noi","sign":"มานี่ EP05","label":"กำพร้าผีน้อย","sessions":["c6b33496-3c1b-4a34-8726-87107c70b9ac"],"watch":["show-manee/ep05-kamphra-phi-noi/final","show-manee/ep05-kamphra-phi-noi/cut"]},
+    {"id":"manee-ep06","name":"คุกกี้","folder":"show-manee/ep06-in-jan-man-khong","sign":"มานี่ EP06","label":"อิน จัน มั่น คง","sessions":["31124882-2b50-4e6c-8c0a-37bb1f337498"],"watch":["show-manee/ep06-in-jan-man-khong/final","show-manee/ep06-in-jan-man-khong/cut"]},
+    {"id":"ep05","name":"ปิ๊บปิ๊บ","folder":"ep05-alarm-chase","sign":"เศษฝัน EP05","label":"นาฬิกาปลุกไล่ล่า","sessions":["fccf98f5-961a-4a98-84df-3aef3917ac7f"]},
+    {"id":"ep06","name":"นัตโตะ","folder":"ep06-hungry-lift","sign":"เศษฝัน EP06","label":"ลิฟต์กินคน","sessions":["b359f289-efc1-4e30-a14e-44445147742b"]},
+    {"id":"ep07","name":"โซดา","folder":"ep07-seventh-wake","sign":"เศษฝัน EP07","label":"ตื่นครั้งที่เจ็ด","sessions":["9e880827-27b7-41cc-aa2c-214a237526ba"]},
+    {"id":"ep08","name":"วาวา","folder":"ep08-one-percent","sign":"เศษฝัน EP08","label":"แบต 1%","sessions":["d9663736-352d-45ed-acf0-39a21213e2bd"]},
+    {"id":"ep09","name":"บิงโก","folder":"ep09-who-opened","sign":"เศษฝัน EP09","label":"ใครเปิดประตู","sessions":["55bdb0ac-de7e-4857-8f63-dde73c10aa4c"]},
+    {"id":"manee-ep07","name":"ถั่วแดง","folder":"show-manee/ep07-four-ears-five-eyes","sign":"มานี่ EP07","label":"แมงสี่หูห้าตา","sessions":["64bb68b0-50f0-44cc-beb0-c43595bf7683"],"watch":["show-manee/ep07-four-ears-five-eyes/final","show-manee/ep07-four-ears-five-eyes/cut"]},
+    {"id":"manee-ep08","name":"มะม่วง","folder":"show-manee/ep08-three-thieves","sign":"มานี่ EP08","label":"โจรสามตัวกับลูกแก้ว","sessions":["6d312a8e-00de-4e85-9d7a-dbf2b4bb057c"],"watch":["show-manee/ep08-three-thieves/final","show-manee/ep08-three-thieves/cut"]},
+    {"id":"office","name":"ช่างแว่น","sign":"ออฟฟิศ","label":"ทำห้องนี้","sessions":["47da32cc-4878-4f2b-8788-15cdcaab706d"]}
+  ]
+}
