@@ -247,7 +247,7 @@ function frame(now) {
   for (const v of voices) if (v.visible) { const b = v.who, p = b.g.position; v.position.set(p.x, (b.body.position.y + 1.16) * b.size + (b.tag.lines > 1 ? 66 : 40) * unit, p.z); v.scale.set(300 * .5 * unit, 170 * .5 * unit, 1) }
   sign.scale.set(640 * .5 * unit, 520 * .5 * unit, 1);
   aim(drift ? .012 * Math.sin(t * PI * 2 / 70) : 0); spread(dt);
-  { const k = Math.min(innerWidth, innerHeight) / 1080, x = tall ? innerWidth / 2 : innerWidth - 176 * k, y = tall ? innerHeight * .24 : 276 * k; // the board hangs in the clear corner (portrait: above the room), whatever the window's shape
+  { const k = Math.min(innerWidth, innerHeight) / 1080, mid = innerHeight > 1.7 * innerWidth, x = mid ? innerWidth / 2 : innerWidth - 176 * k, y = mid ? innerHeight * .24 : 276 * k; // the board hangs in the clear corner; only a phone-shaped window has room for it above the middle
     sign.position.set(x / innerWidth * 2 - 1, 1 - y / innerHeight * 2, V.copy(LOOK).project(cam).z).unproject(cam) }
   for (const v of voices) if (v.visible) v.center.y = -(v.who.tag.lift || 0) / (170 * .5 * Math.min(innerWidth, innerHeight) / 1080); // a bubble rises with its robot's label
   R.setRenderTarget(shot); R.render(S, cam); const u = lens.uniforms; u.map.value = shot.texture; u.dir.value.set(1.1 / R.domElement.height * R.domElement.height / R.domElement.width, 0); u.end.value = 0; R.setRenderTarget(half); R.render(quad, flat); u.map.value = half.texture; u.dir.value.set(0, 1.1 / R.domElement.height); u.end.value = 1; R.setRenderTarget(null); R.render(quad, flat); R.autoClear = false; R.render(over, cam); R.autoClear = true;
